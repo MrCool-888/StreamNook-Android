@@ -2,20 +2,32 @@
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 
 def centralMirror = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+def useMirror = { repo ->
+    if (repo instanceof MavenArtifactRepository && repo.url?.host == 'repo.maven.apache.org') {
+        repo.url = centralMirror
+    }
+}
 
 beforeSettings { settings ->
     settings.pluginManagement.repositories {
         maven { url = centralMirror }
         gradlePluginPortal()
     }
+    settings.dependencyResolutionManagement.repositories.all(useMirror)
 }
 
 beforeProject { project ->
-    def useMirror = { repo ->
-        if (repo instanceof MavenArtifactRepository && repo.url?.host == 'repo.maven.apache.org') {
-            repo.url = centralMirror
+    // The root project can already have added repositories to its subprojects.
+    project.buildscript.repositories.all(useMirror)
+    project.repositories.all(useMirror)
+
+    def abi = System.getenv('ANDROID_PREVIEW_ABI')
+    def arch = ['arm64-v8a': 'Arm64', 'x86_64': 'X86_64'][abi]
+    if (project.path == ':app' && arch) {
+        def library = project.file("src/main/jniLibs/$abi/libstreamnook_lib.so")
+        project.tasks.matching { it.name == "rustBuild${arch}Release" }.configureEach {
+            // The Tauri CLI builds and links this library before invoking Gradle.
+            onlyIf { !library.isFile() || library.length() == 0 }
         }
     }
-    project.buildscript.repositories.whenObjectAdded(useMirror)
-    project.repositories.whenObjectAdded(useMirror)
 }

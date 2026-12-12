@@ -83,12 +83,18 @@ jobs:
 
       - name: Cache Gradle dependencies
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Configure the Maven Central mirror for this runner
         run: |
           init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
           mkdir -p "$init_dir"
-          cp scripts/android-preview-maven.init.gradle "$init_dir/android-preview-maven.init.gradle"
+          # For manual retries, use the build configuration from the workflow
+          # revision while keeping the application source on the release tag.
+          git cat-file -e "$GITHUB_WORKFLOW_SHA^{commit}" 2>/dev/null || \
+            git fetch --no-tags --depth=1 origin "$GITHUB_WORKFLOW_SHA"
+          git show "$GITHUB_WORKFLOW_SHA:scripts/android-preview-maven.init.gradle" > "$init_dir/android-preview-maven.init.gradle"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -121,6 +127,7 @@ jobs:
           workspaces: "./src-tauri -> target"
           key: android-plugin-preview-${{ matrix.target }}
           cache-on-failure: true
+          cache-workspace-crates: true
 
       - name: Install locked Node dependencies
         run: npm ci
