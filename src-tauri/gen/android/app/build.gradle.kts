@@ -149,10 +149,8 @@ dependencies {
 
 apply(from = "tauri.build.gradle.kts")
 
-// Same shape as the release keystore above: the config file is machine-local
-// (google-services.json is committed, but a stripped clone or a fork without a
-// Firebase project must still build), so the plugin only applies when it can
-// possibly work. Without it push stays dormant and the poll lane delivers.
-if (file("google-services.json").exists()) {
+// The bundled Firebase client belongs to the official package. Preview builds
+// use WorkManager polling with their separate application ID.
+if (previewApplicationId == null && file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
