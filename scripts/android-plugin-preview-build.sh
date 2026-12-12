@@ -4,24 +4,24 @@ set -euo pipefail
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-expected_tag="android-plugin-preview-v1.0.13"
 if [[ "${GITHUB_REPOSITORY:-}" != "MrCool-888/StreamNook-Android" ]]; then
   echo "Refusing preview build outside MrCool-888/StreamNook-Android" >&2
   exit 1
 fi
-if [[ "${GITHUB_REF_NAME:-}" != "$expected_tag" ]]; then
-  echo "Refusing preview build for unexpected tag" >&2
-  exit 1
-fi
-
 : "${ANDROID_HOME:?ANDROID_HOME must be set by the Android SDK setup step}"
 : "${RUNNER_TEMP:?RUNNER_TEMP must be set by GitHub Actions}"
 : "${ANDROID_PREVIEW_KEYSTORE_BASE64:?ANDROID_PREVIEW_KEYSTORE_BASE64 is required}"
 : "${ANDROID_PREVIEW_KEYSTORE_PASSWORD:?ANDROID_PREVIEW_KEYSTORE_PASSWORD is required}"
 : "${ANDROID_PREVIEW_KEY_ALIAS:?ANDROID_PREVIEW_KEY_ALIAS is required}"
+: "${ANDROID_PREVIEW_TAG:?ANDROID_PREVIEW_TAG is required}"
 : "${ANDROID_PREVIEW_VERSION:?ANDROID_PREVIEW_VERSION is required}"
 : "${STREAMNOOK_PREVIEW_APPLICATION_ID:?STREAMNOOK_PREVIEW_APPLICATION_ID is required}"
 : "${PREVIEW_OUTPUT_DIR:?PREVIEW_OUTPUT_DIR is required}"
+
+if [[ "$(git rev-parse "refs/tags/$ANDROID_PREVIEW_TAG^{commit}")" != "$(git rev-parse HEAD)" ]]; then
+  echo "Preview checkout does not match its release tag" >&2
+  exit 1
+fi
 
 android_project="$repo_root/src-tauri/gen/android"
 keystore_properties="$android_project/keystore.properties"
@@ -96,6 +96,7 @@ contents = "\n".join((
 target.write_text(contents, encoding="ISO-8859-1")
 target.chmod(0o600)
 PY
+unset ANDROID_PREVIEW_KEYSTORE_BASE64 ANDROID_PREVIEW_KEYSTORE_PASSWORD
 
 ndk_path="$ANDROID_HOME/ndk/28.2.13676358"
 test -d "$ndk_path" || { echo "Pinned Android NDK is missing" >&2; exit 1; }

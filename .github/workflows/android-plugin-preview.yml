@@ -3,13 +3,19 @@ name: Android Plugin Preview
 on:
   push:
     tags:
-      - android-plugin-preview-v1.0.13
+      - android-plugin-preview-v*
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Android plugin preview tag
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-plugin-preview-${{ github.ref }}
+  group: android-plugin-preview-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -29,11 +35,22 @@ jobs:
       # of the build environment; this required compile-time slot stays empty.
       TWITCH_APP_CLIENT_SECRET: ""
       ANDROID_PREVIEW_KEY_ALIAS: streamnook-android-preview
-      ANDROID_PREVIEW_VERSION: "1.0.13"
+      ANDROID_PREVIEW_TAG: ${{ inputs.tag || github.ref_name }}
 
     steps:
+      - name: Validate preview tag and set APK version
+        run: |
+          if [[ "$ANDROID_PREVIEW_TAG" =~ ^android-plugin-preview-v([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[0-9]+)?$ ]]; then
+            echo "ANDROID_PREVIEW_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+          else
+            echo "Invalid Android plugin preview tag" >&2
+            exit 1
+          fi
+
       - name: Check out tagged source
         uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.ANDROID_PREVIEW_TAG }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -91,13 +108,13 @@ jobs:
       - name: Publish verified preview APKs and notices
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: StreamNook Android Preview v1.0.13
+          tag_name: ${{ env.ANDROID_PREVIEW_TAG }}
+          name: StreamNook Android Plugin Preview v${{ env.ANDROID_PREVIEW_VERSION }}
           prerelease: true
           make_latest: false
           fail_on_unmatched_files: true
           files: |
-            ${{ runner.temp }}/android-plugin-preview-release/StreamNook-Android-Preview-1.0.13-arm64-v8a.apk
-            ${{ runner.temp }}/android-plugin-preview-release/StreamNook-Android-Preview-1.0.13-x86_64.apk
+            ${{ runner.temp }}/android-plugin-preview-release/StreamNook-Android-Preview-${{ env.ANDROID_PREVIEW_VERSION }}-arm64-v8a.apk
+            ${{ runner.temp }}/android-plugin-preview-release/StreamNook-Android-Preview-${{ env.ANDROID_PREVIEW_VERSION }}-x86_64.apk
             ${{ runner.temp }}/android-plugin-preview-release/LICENSE
             ${{ runner.temp }}/android-plugin-preview-release/THIRD-PARTY-NOTICES.md
