@@ -15,6 +15,8 @@ fi
 : "${ANDROID_PREVIEW_KEY_ALIAS:?ANDROID_PREVIEW_KEY_ALIAS is required}"
 : "${ANDROID_PREVIEW_TAG:?ANDROID_PREVIEW_TAG is required}"
 : "${ANDROID_PREVIEW_VERSION:?ANDROID_PREVIEW_VERSION is required}"
+: "${ANDROID_PREVIEW_TARGET:?ANDROID_PREVIEW_TARGET is required}"
+: "${ANDROID_PREVIEW_ABI:?ANDROID_PREVIEW_ABI is required}"
 : "${STREAMNOOK_PREVIEW_APPLICATION_ID:?STREAMNOOK_PREVIEW_APPLICATION_ID is required}"
 : "${PREVIEW_OUTPUT_DIR:?PREVIEW_OUTPUT_DIR is required}"
 
@@ -127,30 +129,15 @@ PY
 
 npx tauri android build \
   --apk \
-  --split-per-abi \
-  --target aarch64 x86_64 \
+  --target "$ANDROID_PREVIEW_TARGET" \
   --config "$config_json" \
   -- --locked
 
 mapfile -t built_apks < <(find "$apk_output_dir" -type f -name '*.apk' -print | sort)
-if [[ "${#built_apks[@]}" -ne 2 ]]; then
-  echo "Expected exactly two split APKs (aarch64 and x86_64); found ${#built_apks[@]}" >&2
+if [[ "${#built_apks[@]}" -ne 1 ]]; then
+  echo "Expected one $ANDROID_PREVIEW_ABI APK; found ${#built_apks[@]}" >&2
   exit 1
 fi
-
-arm_apk=""
-x86_apk=""
-for apk in "${built_apks[@]}"; do
-  case "$(basename "$apk")" in
-    *arm64-v8a*) arm_apk="$apk" ;;
-    *x86_64*) x86_apk="$apk" ;;
-    *) echo "Unexpected split APK output filename" >&2; exit 1 ;;
-  esac
-done
-[[ -n "$arm_apk" && -n "$x86_apk" ]] || {
-  echo "Build did not produce both arm64-v8a and x86_64 APKs" >&2
-  exit 1
-}
 
 verify_apk() {
   local source_apk="$1"
@@ -179,7 +166,6 @@ verify_apk() {
   echo "Verified $output_name"
 }
 
-verify_apk "$arm_apk" "arm64-v8a" "StreamNook-Android-Preview-$ANDROID_PREVIEW_VERSION-arm64-v8a.apk"
-verify_apk "$x86_apk" "x86_64" "StreamNook-Android-Preview-$ANDROID_PREVIEW_VERSION-x86_64.apk"
+verify_apk "${built_apks[0]}" "$ANDROID_PREVIEW_ABI" "StreamNook-Android-Preview-$ANDROID_PREVIEW_VERSION-$ANDROID_PREVIEW_ABI.apk"
 cp -- LICENSE "$output_dir/LICENSE"
 cp -- THIRD-PARTY-NOTICES.md "$output_dir/THIRD-PARTY-NOTICES.md"

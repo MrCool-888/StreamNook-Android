@@ -12,17 +12,28 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-plugin-preview-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
+env:
+  ANDROID_PREVIEW_TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
-  build-and-release:
+  build:
     if: github.repository == 'MrCool-888/StreamNook-Android'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64
+            abi: arm64-v8a
+          - target: x86_64
+            abi: x86_64
     env:
       CARGO_TERM_COLOR: always
       ANDROID_API: "26"
@@ -35,7 +46,8 @@ jobs:
       # of the build environment; this required compile-time slot stays empty.
       TWITCH_APP_CLIENT_SECRET: ""
       ANDROID_PREVIEW_KEY_ALIAS: streamnook-android-preview
-      ANDROID_PREVIEW_TAG: ${{ inputs.tag || github.ref_name }}
+      ANDROID_PREVIEW_TARGET: ${{ matrix.target }}
+      ANDROID_PREVIEW_ABI: ${{ matrix.abi }}
 
     steps:
       - name: Validate preview tag and set APK version
@@ -64,6 +76,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure the Maven Central mirror for this runner
+        run: |
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cp scripts/android-preview-maven.init.gradle "$init_dir/android-preview-maven.init.gradle"
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
@@ -87,13 +108,14 @@ jobs:
       - name: Set up Rust Android targets
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,x86_64-linux-android
+          targets: ${{ matrix.target }}-linux-android
 
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: "./src-tauri -> target"
-          key: android-plugin-preview
+          key: android-plugin-preview-${{ matrix.target }}
+          cache-on-failure: true
 
       - name: Install locked Node dependencies
         run: npm ci
@@ -105,16 +127,39 @@ jobs:
           ANDROID_PREVIEW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_PREVIEW_KEYSTORE_PASSWORD }}
           PREVIEW_OUTPUT_DIR: ${{ runner.temp }}/android-plugin-preview-release
 
+      - name: Stage verified preview files
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-plugin-preview-${{ matrix.abi }}
+          path: ${{ runner.temp }}/android-plugin-preview-release
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified builds
+        uses: actions/download-artifact@v4
+        with:
+          pattern: android-plugin-preview-*
+          path: ${{ runner.temp }}/android-plugin-preview-release
+
+      - name: Set release name
+        run: echo "ANDROID_PREVIEW_RELEASE=${ANDROID_PREVIEW_TAG#android-plugin-preview-}" >> "$GITHUB_ENV"
+
       - name: Publish verified preview APKs and notices
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.ANDROID_PREVIEW_TAG }}
-          name: StreamNook Android Plugin Preview v${{ env.ANDROID_PREVIEW_VERSION }}
+          name: StreamNook Android Plugin Preview ${{ env.ANDROID_PREVIEW_RELEASE }}
           prerelease: true
           make_latest: false
           fail_on_unmatched_files: true
           files: |
-            ${{ runner.temp }}/android-plugin-preview-release/StreamNook-Android-Preview-${{ env.ANDROID_PREVIEW_VERSION }}-arm64-v8a.apk
-            ${{ runner.temp }}/android-plugin-preview-release/StreamNook-Android-Preview-${{ env.ANDROID_PREVIEW_VERSION }}-x86_64.apk
-            ${{ runner.temp }}/android-plugin-preview-release/LICENSE
-            ${{ runner.temp }}/android-plugin-preview-release/THIRD-PARTY-NOTICES.md
+            ${{ runner.temp }}/android-plugin-preview-release/android-plugin-preview-arm64-v8a/*.apk
+            ${{ runner.temp }}/android-plugin-preview-release/android-plugin-preview-x86_64/*.apk
+            ${{ runner.temp }}/android-plugin-preview-release/android-plugin-preview-arm64-v8a/LICENSE
+            ${{ runner.temp }}/android-plugin-preview-release/android-plugin-preview-arm64-v8a/THIRD-PARTY-NOTICES.md

@@ -1,0 +1,21 @@
+// Maven Central rate limits shared runner IPs. The mirror serves the same artifacts.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+def centralMirror = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = centralMirror }
+        gradlePluginPortal()
+    }
+}
+
+beforeProject { project ->
+    def useMirror = { repo ->
+        if (repo instanceof MavenArtifactRepository && repo.url?.host == 'repo.maven.apache.org') {
+            repo.url = centralMirror
+        }
+    }
+    project.buildscript.repositories.whenObjectAdded(useMirror)
+    project.repositories.whenObjectAdded(useMirror)
+}
