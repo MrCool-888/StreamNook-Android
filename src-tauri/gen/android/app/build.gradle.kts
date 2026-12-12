@@ -24,6 +24,7 @@ val keystoreProperties = Properties().apply {
     }
 }
 val hasReleaseKeystore = keystoreProperties.getProperty("storeFile") != null
+val previewApplicationId = providers.environmentVariable("STREAMNOOK_PREVIEW_APPLICATION_ID").orNull
 
 android {
     compileSdk = 36
@@ -49,7 +50,9 @@ android {
     namespace = "app.streamnook"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "app.streamnook"
+        manifestPlaceholders["streamNookAppLabel"] = if (previewApplicationId == null) "@string/app_name" else "StreamNook Plugin Preview"
+        manifestPlaceholders["streamNookActivityLabel"] = if (previewApplicationId == null) "@string/main_activity_title" else "StreamNook Plugin Preview"
+        applicationId = previewApplicationId ?: "app.streamnook"
         minSdk = 26
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
