@@ -319,18 +319,16 @@ pub async fn fetch_index(
     }
 }
 
-/// Adds a source after a successful first fetch. Returns the entry plus the
-/// operator key fingerprint for the consent dialog.
-pub async fn probe_source(url: &str) -> Result<(SourceEntry, String)> {
+/// Returns a source entry after a successful first fetch and signature check.
+pub async fn probe_source(url: &str) -> Result<SourceEntry> {
     let (doc, operator_key) = fetch_index(url, None).await?;
-    let entry = SourceEntry {
+    Ok(SourceEntry {
         url: url.to_string(),
-        name: doc.name.clone(),
-        operator: doc.operator.clone(),
-        operator_pubkey: operator_key.clone(),
+        name: doc.name,
+        operator: doc.operator,
+        operator_pubkey: operator_key,
         official: false,
-    };
-    Ok((entry, signing::key_fingerprint(&operator_key)))
+    })
 }
 
 pub struct PreparedInstall {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -192,23 +192,26 @@ const PluginsSettings = () => {
   } | null>(null);
   const [confirmUninstall, setConfirmUninstall] = useState<string | null>(null);
 
+  const refreshState = useRef({ version: 0 });
   const refresh = useCallback(async () => {
-    try {
-      const [pluginList, sourceList] = await Promise.all([
-        invoke<PluginInfo[]>('plugins_list'),
-        invoke<SourceInfo[]>('plugins_sources'),
-      ]);
-      marketplaceCache.plugins = pluginList;
-      marketplaceCache.sources = sourceList;
-      setPlugins(pluginList);
-      setSources(sourceList);
-    } catch (err) {
-      Logger.error('[Plugins] refresh failed:', err);
-    }
+    const state = refreshState.current;
+    const version = ++state.version;
+    await Promise.all([
+      invoke<PluginInfo[]>('plugins_list').then((pluginList) => {
+        if (version !== state.version) return;
+        marketplaceCache.plugins = pluginList;
+        setPlugins(pluginList);
+      }).catch((err) => Logger.error('[Plugins] installed list refresh failed', err)),
+      invoke<SourceInfo[]>('plugins_sources').then((sourceList) => {
+        if (version !== state.version) return;
+        marketplaceCache.sources = sourceList;
+        setSources(sourceList);
+      }).catch((err) => Logger.error('[Plugins] sources refresh failed', err)),
+    ]);
   }, []);
 
   useEffect(() => {
-    refresh();
+    const state = refreshState.current;
     let disposed = false;
     const unlisteners: (() => void)[] = [];
     const setup = async () => {
@@ -218,9 +221,12 @@ const PluginsSettings = () => {
         else unlisteners.push(un);
       }
     };
-    setup();
+    void setup().catch((err) => Logger.error('[Plugins] listener setup failed', err)).finally(() => {
+      if (!disposed) void refresh();
+    });
     return () => {
       disposed = true;
+      state.version++;
       unlisteners.forEach((un) => un());
     };
   }, [refresh]);
@@ -431,7 +437,13 @@ const PluginsSettings = () => {
     setBusy(true);
     try {
       const source = await invoke<SourceInfo>('plugins_add_source', { url: confirmSourceUrl });
-      addToast(`Added source "${source.name}" (key ${source.fingerprint})`, 'success');
+      const knownSources = marketplaceCache.sources;
+      const updatedSources = knownSources.some((saved) => saved.url === source.url)
+        ? knownSources.map((saved) => saved.url === source.url ? source : saved)
+        : [...knownSources, source];
+      marketplaceCache.sources = updatedSources;
+      setSources(updatedSources);
+      addToast(`Source "${source.name}" is ready (key ${source.fingerprint})`, 'success');
       setNewSourceUrl('');
       setShowAddSource(false);
       await refresh();

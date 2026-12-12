@@ -314,6 +314,18 @@ pub struct SourceInfo {
     pub official: bool,
 }
 
+impl From<&SourceEntry> for SourceInfo {
+    fn from(source: &SourceEntry) -> Self {
+        Self {
+            url: source.url.clone(),
+            name: source.name.clone(),
+            operator: source.operator.clone(),
+            fingerprint: signing::key_fingerprint(&source.operator_pubkey),
+            official: source.official,
+        }
+    }
+}
+
 /// Seeds, or re-pins, the built-in StreamNook source so its curated catalog is
 /// available with no manual add. If the user had already added the same URL as
 /// a community source, it is upgraded in place (marked built-in, re-pinned to
@@ -510,42 +522,32 @@ impl PluginHost {
 
     pub async fn sources(&self) -> Vec<SourceInfo> {
         let registry = self.inner.registry.lock().await;
-        registry
-            .sources
-            .iter()
-            .map(|s| SourceInfo {
-                url: s.url.clone(),
-                name: s.name.clone(),
-                operator: s.operator.clone(),
-                fingerprint: signing::key_fingerprint(&s.operator_pubkey),
-                official: s.official,
-            })
-            .collect()
+        registry.sources.iter().map(SourceInfo::from).collect()
     }
 
-    /// Verifies and pins a new community source. Returns its info (with the
-    /// fingerprint the add-source dialog already showed).
+    /// Verifies and pins a new community source or returns its saved pin.
     pub async fn add_source(&self, url: &str) -> Result<SourceInfo> {
         if !url.starts_with("https://") {
             bail!("sources must be https URLs");
         }
         {
             let registry = self.inner.registry.lock().await;
-            if registry.sources.iter().any(|s| s.url == url) {
-                bail!("this source is already added");
+            if let Some(source) = registry.sources.iter().find(|s| s.url == url) {
+                return Ok(SourceInfo::from(source));
             }
         }
-        let (entry, fingerprint) = install::probe_source(url).await?;
-        let info = SourceInfo {
-            url: entry.url.clone(),
-            name: entry.name.clone(),
-            operator: entry.operator.clone(),
-            fingerprint,
-            official: false,
-        };
+        let entry = install::probe_source(url).await?;
         let mut registry = self.inner.registry.lock().await;
+        // Another request may have saved this URL while verification was in flight.
+        if let Some(source) = registry.sources.iter().find(|s| s.url == url) {
+            return Ok(SourceInfo::from(source));
+        }
+        let info = SourceInfo::from(&entry);
         registry.sources.push(entry);
-        registry::save(&registry)?;
+        if let Err(error) = registry::save(&registry) {
+            let _ = registry.sources.pop();
+            return Err(error);
+        }
         Ok(info)
     }
 
