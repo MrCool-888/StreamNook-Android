@@ -36,6 +36,11 @@ jobs:
             abi: x86_64
     env:
       CARGO_TERM_COLOR: always
+      # Keep preview runs short enough for shared runners. The release signing
+      # and packaging stay the same while Rust code generation runs in parallel.
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       ANDROID_API: "26"
       STREAMNOOK_PREVIEW_APPLICATION_ID: app.streamnook.pluginpreview
       TWITCH_APP_CLIENT_ID: "1qgws7yzcp21g5ledlzffw3lmqdvie"
