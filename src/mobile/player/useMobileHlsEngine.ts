@@ -259,6 +259,10 @@ export function useMobileHlsEngine(videoRef: React.RefObject<HTMLVideoElement | 
       const playing = useAppStore.getState().currentStream;
       const login = playing?.user_login;
       const isTwitch = streamProvider(playing) === 'twitch';
+      const liveSyncDuration = isTwitch ? learnedLLCushion(login, llTargetRaw) : llTargetRaw;
+      // CleanFeed already keeps a forward-only playlist through an ad break.
+      // Let hls.js catch up after two missed segments and preserve the chosen cushion.
+      const maxLiveLatency = plugin ? liveSyncDuration + 4 : 60;
 
       const hls = new Hls({
         ...(plugin ? { pLoader: pluginPlaylistLoader(streamUrl, plugin) } : {}),
@@ -274,8 +278,8 @@ export function useMobileHlsEngine(videoRef: React.RefObject<HTMLVideoElement | 
         nudgeOffset: 0.2,
         nudgeMaxRetry: 3,
         maxFragLookUpTolerance: 0.5,
-        liveSyncDuration: isTwitch ? learnedLLCushion(login, llTargetRaw) : llTargetRaw,
-        liveMaxLatencyDuration: vodStart ? undefined : 60,
+        liveSyncDuration,
+        liveMaxLatencyDuration: vodStart ? undefined : maxLiveLatency,
         // The stall reaction is the learned cushion below, as on the desktop,
         // so hls.js's own one-second-per-stall ramp stays off.
         liveSyncOnStallIncrease: 0,
@@ -540,6 +544,7 @@ export function useMobileHlsEngine(videoRef: React.RefObject<HTMLVideoElement | 
 
       const onPlaying = () => {
         if (!live()) return;
+        if (plugin) hls.config.liveMaxLatencyDuration = maxLiveLatency;
         // Belt and braces: if anything resumed playback without a `play` event
         // reaching us, do not leave the loader stopped under a running element.
         pausedAt = null;
@@ -581,6 +586,7 @@ export function useMobileHlsEngine(videoRef: React.RefObject<HTMLVideoElement | 
       };
       const onPauseOrEnd = () => {
         if (!live()) return;
+        if (plugin) hls.config.liveMaxLatencyDuration = 60;
         if (video.paused && !video.ended && !frozen && pausedAt === null) {
           pausedAt = Date.now();
           pauseChosen = takeViewerPause(pausedAt);

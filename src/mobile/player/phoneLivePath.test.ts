@@ -18,4 +18,10 @@ describe('phone live path', () => {
     expect(engine).toContain('learnedLLCushion');
     expect(engine).toContain('rememberLLCushion');
   });
+
+  it('lets a playing CleanFeed stream catch up after a stall', () => {
+    expect(engine).toContain('plugin ? liveSyncDuration + 4 : 60');
+    expect(engine).toContain('liveMaxLatencyDuration: vodStart ? undefined : maxLiveLatency');
+    expect(engine).toMatch(/onPauseOrEnd = \(\) => \{[\s\S]*?if \(plugin\) hls\.config\.liveMaxLatencyDuration = 60/);
+  });
 });
