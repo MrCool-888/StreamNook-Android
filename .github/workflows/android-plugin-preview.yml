@@ -125,6 +125,14 @@ jobs:
       - name: Install locked Node dependencies
         run: npm ci
 
+      - name: Provide swap for Rust code generation
+        run: |
+          swap_file="$RUNNER_TEMP/streamnook-preview.swap"
+          sudo fallocate -l 8G "$swap_file"
+          sudo chmod 600 "$swap_file"
+          sudo mkswap "$swap_file"
+          sudo swapon "$swap_file"
+
       - name: Build and verify signed preview APKs
         run: bash scripts/android-plugin-preview-build.sh
         env:
