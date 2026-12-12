@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "CleanFeed Android Preview by MrCool-888",
+  "operator": "MrCool-888",
+  "operator_pubkey": "RWQ5R4L71H6q81yuBVMLhODhaxak5uBnyjKrNhxwnDffFacXhjDszmeS",
+  "generated_at": "2026-12-12T02:42:32Z",
+  "plugins": [
+    {
+      "id": "community.mrcool-888.cleanfeed",
+      "name": "Twitch CleanFeed",
+      "version": "1.2.14",
+      "tier": "C",
+      "description": "Filters Twitch live playlists on Android and switches to clean streams on the same player.",
+      "homepage": "https://github.com/MrCool-888/streamnook-cleanfeed",
+      "host_min": "1.0.13",
+      "updated_at": "2026-12-12T02:42:32Z",
+      "author": {
+        "pubkey": "RWSEHfO3HGNDxESUwWwrFH6eq2FroQtj4nw8spexSwv2BYZJBtcOpHJy",
+        "name": "MrCool-888"
+      },
+      "platforms": {
+        "android-aarch64": {
+          "url": "https://github.com/MrCool-888/StreamNook-Android/releases/download/android-plugin-preview-v1.0.13-rc.5/twitch-cleanfeed-streamnook-1.2.14-android.zip",
+          "signature_url": "https://github.com/MrCool-888/StreamNook-Android/releases/download/android-plugin-preview-v1.0.13-rc.5/twitch-cleanfeed-streamnook-1.2.14-android.zip.minisig",
+          "sha256": "16f46b65f1f5efd83b122c53d7363783f1abd9eceedee7ffb31a2e8f748ee1fa",
+          "size": 37888
+        },
+        "android-x86_64": {
+          "url": "https://github.com/MrCool-888/StreamNook-Android/releases/download/android-plugin-preview-v1.0.13-rc.5/twitch-cleanfeed-streamnook-1.2.14-android.zip",
+          "signature_url": "https://github.com/MrCool-888/StreamNook-Android/releases/download/android-plugin-preview-v1.0.13-rc.5/twitch-cleanfeed-streamnook-1.2.14-android.zip.minisig",
+          "sha256": "16f46b65f1f5efd83b122c53d7363783f1abd9eceedee7ffb31a2e8f748ee1fa",
+          "size": 37888
+        }
+      },
+      "artifact": {
+        "url": "https://github.com/MrCool-888/StreamNook-Android/releases/download/android-plugin-preview-v1.0.13-rc.5/twitch-cleanfeed-streamnook-1.2.14-android.zip",
+        "signature_url": "https://github.com/MrCool-888/StreamNook-Android/releases/download/android-plugin-preview-v1.0.13-rc.5/twitch-cleanfeed-streamnook-1.2.14-android.zip.minisig",
+        "sha256": "16f46b65f1f5efd83b122c53d7363783f1abd9eceedee7ffb31a2e8f748ee1fa",
+        "size": 37888
+      }
+    }
+  ]
+}
